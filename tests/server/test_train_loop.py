@@ -87,3 +87,31 @@ def test_trained_checkpoint_serves_actions(tiny_model, tmp_path):
 
 def test_cli_entry_exists():
     assert callable(main)
+
+
+def test_trainer_freeze_vision_tower_only(tiny_model, tmp_path):
+    root = tmp_path / "episodes-freeze"
+    root.mkdir()
+    write_jsonl(root, [synthetic_episode(root)])
+    trainer = Trainer(
+        tiny_model, device="cpu", lr=1e-4, episodes_root=root, freeze_vision=True
+    )
+    visual = trainer.policy.model.vlm_with_expert.vlm.model.visual
+    assert all(not parameter.requires_grad for parameter in visual.parameters())
+    assert any(parameter.requires_grad for parameter in trainer.policy.parameters())
+    optimizer_parameters = {
+        p for group in trainer.optimizer.param_groups for p in group["params"]
+    }
+    assert optimizer_parameters.isdisjoint(set(visual.parameters()))
+    assert all(p.requires_grad for p in optimizer_parameters)
+
+
+def test_trainer_full_training_with_freeze_disabled(tiny_model, tmp_path):
+    root = tmp_path / "episodes-full"
+    root.mkdir()
+    write_jsonl(root, [synthetic_episode(root)])
+    trainer = Trainer(
+        tiny_model, device="cpu", lr=1e-4, episodes_root=root, freeze_vision=False
+    )
+    visual = trainer.policy.model.vlm_with_expert.vlm.model.visual
+    assert any(parameter.requires_grad for parameter in visual.parameters())

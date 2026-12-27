@@ -69,15 +69,27 @@ class Trainer:
         device: str = "cpu",
         lr: float = 1e-5,
         episodes_root: Path | None = None,
+        *,
+        freeze_vision: bool = True,
     ):
         self.base_dir = Path(checkpoint_dir)
         self.device = torch.device(device)
         with loadable_checkpoint(self.base_dir) as resolved:
             self.policy, preprocessor, stats = load_policy_and_preprocessor_for_inference(resolved, device)
         self.policy.train()
+        if freeze_vision:
+            self._freeze_vision_tower()
         self.backend = setup_backend(self.policy, preprocessor, stats["action"])
         self.optimizer = torch.optim.AdamW([p for p in self.policy.parameters() if p.requires_grad], lr=lr)
         self.episodes_root = Path(episodes_root) if episodes_root else None
+
+    def _freeze_vision_tower(self) -> None:
+        visual = self.policy.model.vlm_with_expert.vlm.model.visual
+        frozen = 0
+        for parameter in visual.parameters():
+            parameter.requires_grad_(False)
+            frozen += 1
+        log.info("vision tower frozen: %d parameter tensors", frozen)
 
     def training_forward(self, episode: Episode):
         return forward_heads(self.policy, self.backend, self.device, self.episodes_root, episode)
@@ -138,10 +150,17 @@ def train(
     device: str = "cpu",
     seed: int = 0,
     log_every: int = 10,
+    freeze_vision: bool = True,
 ) -> dict[str, float]:
     torch.manual_seed(seed)
     episodes = load_episodes(episodes_root)
-    trainer = Trainer(checkpoint_dir, device=device, lr=lr, episodes_root=episodes_root)
+    trainer = Trainer(
+        checkpoint_dir,
+        device=device,
+        lr=lr,
+        episodes_root=episodes_root,
+        freeze_vision=freeze_vision,
+    )
     history = []
     for step in range(steps):
         episode = episodes[step % len(episodes)]
