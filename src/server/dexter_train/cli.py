@@ -4,7 +4,7 @@ import logging
 import sys
 from pathlib import Path
 
-from dexter_train.eval import POINTER_THRESHOLD, evaluate
+from dexter_train.eval import POINTER_THRESHOLD, evaluate, evaluate_serving
 from dexter_train.trainer import train
 
 log = logging.getLogger("dexter_train")
@@ -43,17 +43,33 @@ def build_eval_parser() -> argparse.ArgumentParser:
         default=None,
         help="per-episode progress JSONL; existing rows are resumed",
     )
+    parser.add_argument(
+        "--protocol",
+        choices=("episodes", "serving"),
+        default="episodes",
+        help="episodes: offline episode-ized forward; serving: dexter-server pointing path",
+    )
     return parser
 
 
 def main_eval(args: argparse.Namespace) -> int:
-    metrics = evaluate(
-        Path(args.base),
-        Path(args.episodes),
-        device=args.device,
-        pointer_threshold=args.pointer_threshold,
-        progress_path=Path(args.progress) if args.progress else None,
-    )
+    progress_path = Path(args.progress) if args.progress else None
+    if args.protocol == "serving":
+        metrics = evaluate_serving(
+            Path(args.base),
+            Path(args.episodes),
+            device=args.device,
+            pointer_threshold=args.pointer_threshold,
+            progress_path=progress_path,
+        )
+    else:
+        metrics = evaluate(
+            Path(args.base),
+            Path(args.episodes),
+            device=args.device,
+            pointer_threshold=args.pointer_threshold,
+            progress_path=progress_path,
+        )
     Path(args.out).write_text(json.dumps(metrics, indent=2) + "\n")
     log.info("metrics written to %s", args.out)
     return 0

@@ -4,7 +4,12 @@ import pytest
 import torch
 from dexter_train.cli import build_eval_parser, main_eval
 from dexter_train.dataset import EPISODES_FILE
-from dexter_train.eval import evaluate, expected_calibration, pointer_correct
+from dexter_train.eval import (
+    evaluate,
+    evaluate_serving,
+    expected_calibration,
+    pointer_correct,
+)
 from dexter_train.trainer import episode_prompt
 
 from tests.server.test_train_loop import synthetic_episode, write_jsonl
@@ -86,6 +91,17 @@ def test_evaluate_rejects_missing_episodes_file(tiny_model, tmp_path):
     (empty / EPISODES_FILE).write_text("")
     with pytest.raises(ValueError, match="no episodes"):
         evaluate(tiny_model, empty, device="cpu")
+
+
+def test_serving_eval_reports_pointer_metrics(tiny_model, tmp_path):
+    root = tmp_path / "episodes"
+    root.mkdir()
+    episodes = [synthetic_episode(root, number) for number in range(2)]
+    write_jsonl(root, episodes)
+    metrics = evaluate_serving(tiny_model, root, device="cpu")
+    assert set(metrics) == {"pointer"}
+    assert metrics["pointer"]["total"] == 2
+    assert 0.0 <= metrics["pointer"]["accuracy"] <= 1.0
 
 
 def test_evaluate_resumes_from_progress_without_loading_model(tmp_path):

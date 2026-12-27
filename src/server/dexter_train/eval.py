@@ -4,11 +4,19 @@ from pathlib import Path
 
 import torch
 
+from dexter_model.episode import PixelSize, format_task_prompt
 from dexter_model.inference import (
     load_policy_and_preprocessor_for_inference,
     setup_backend,
 )
-from dexter_server.runner import loadable_checkpoint
+from dexter_server.config import PROMPT_DEVICE
+from dexter_server.runner import ModelRunner, loadable_checkpoint
+from dexter_server.session import (
+    DEFAULT_POINTER,
+    POINTING_PASSES,
+    JpegFrame,
+    build_pointing,
+)
 from dexter_train.dataset import Episode, load_episodes
 from dexter_train.labels import gesture_from_rows, pointer_target
 from dexter_train.trainer import forward_heads
@@ -153,4 +161,65 @@ def evaluate(
         metrics["status"]["accuracy"],
         metrics["status"]["ece"],
     )
+    return metrics
+
+
+def evaluate_serving(
+    checkpoint_dir: Path,
+    episodes_root: Path,
+    device: str = "cpu",
+    pointer_threshold: float = POINTER_THRESHOLD,
+    progress_path: Path | None = None,
+) -> dict:
+    root = Path(episodes_root)
+    episodes = load_episodes(root)
+    capture_sizes = tuple({PixelSize(width=episode.source_wh[0], height=episode.source_wh[1]) for episode in episodes})
+    runner = ModelRunner.load(Path(checkpoint_dir), device, capture_sizes)
+    log.info(
+        "serving evaluator loaded checkpoint %s on %s with %d capture sizes",
+        checkpoint_dir,
+        device,
+        len(capture_sizes),
+    )
+    done = {}
+    if progress_path is not None:
+        done = _load_progress(Path(progress_path), len(episodes))
+    correct = 0
+    for index, episode in enumerate(episodes):
+        if index in done:
+            result = bool(done[index]["pointer"])
+        else:
+            jpeg = (root / episode.frames[0]).read_bytes()
+            prompt = format_task_prompt(episode.task, PROMPT_DEVICE, episode.source_wh[0], episode.source_wh[1])
+            frame = JpegFrame.read(jpeg)
+            pointer = DEFAULT_POINTER
+            with torch.no_grad():
+                for _ in range(POINTING_PASSES):
+                    fire = build_pointing(runner.checkpoint, prompt, frame, pointer)
+                    pointer = runner.run(fire).pointer_xy
+            result = pointer_correct(torch.tensor(pointer), pointer_target(episode.actions), pointer_threshold)
+            if progress_path is not None:
+                _append_progress(
+                    Path(progress_path),
+                    index,
+                    {
+                        "pointer": result,
+                        "gesture": False,
+                        "status": False,
+                        "status_probs": torch.zeros(3),
+                        "status_label": 0,
+                    },
+                )
+        correct += int(result)
+        log.info("serving episode %s: pointer %s", episode.source or episode.task[:40], result)
+    metrics = {
+        "pointer": {
+            "correct": correct,
+            "total": len(episodes),
+            "accuracy": correct / len(episodes),
+            "threshold": pointer_threshold,
+            "protocol": "serving",
+        }
+    }
+    log.info("serving evaluation done: pointer %.3f", metrics["pointer"]["accuracy"])
     return metrics
