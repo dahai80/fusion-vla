@@ -81,6 +81,24 @@ def test_convert_osatlas_limits_episodes(tmp_path):
     assert len(load_episodes(out)) == 3
 
 
+def test_convert_osatlas_skips_truncated_image(tmp_path):
+    images = tmp_path / "images"
+    images.mkdir()
+    write_image(images, "good.png")
+    (images / "bad.png").write_bytes((images / "good.png").read_bytes()[:50])
+    write_manifest(
+        tmp_path,
+        [
+            sample_entry("bad.png", [element("on bad", [0.2, 0.3, 0.4, 0.5])]),
+            sample_entry("good.png", [element("on good", [0.2, 0.3, 0.4, 0.5])]),
+        ],
+    )
+    out = tmp_path / "episodes-out"
+    count = convert_osatlas([tmp_path / "manifest.json"], images, out)
+    assert count == 1
+    assert load_episodes(out)[0].task == "on good"
+
+
 def test_convert_osatlas_missing_image_is_skipped(tmp_path):
     images = tmp_path / "images"
     images.mkdir()

@@ -52,10 +52,17 @@ def convert_entry(entry: dict, images_root: Path, frames: Path, name: str, count
     if not image_path.is_file():
         log.warning("missing image %s, skipping %d elements", image_path, len(entry["elements"]))
         return []
-    image = Image.open(image_path).convert("RGB")
+    try:
+        image = Image.open(image_path)
+        image.load()
+        image = image.convert("RGB")
+    except OSError as error:
+        log.warning("unreadable image %s (%s), skipping %d elements", image_path, error, len(entry["elements"]))
+        return []
     width, height = image.size
     frame_ref = f"{FRAMES_DIR}/{name}"
     lines = []
+    saved = False
     for element in entry["elements"]:
         if limit is not None and count + len(lines) >= limit:
             break
@@ -63,7 +70,9 @@ def convert_entry(entry: dict, images_root: Path, frames: Path, name: str, count
         if center is None:
             log.debug("skipping out-of-range bbox for %s", element["instruction"][:40])
             continue
-        image.save(frames / name, "JPEG", quality=JPEG_QUALITY)
+        if not saved:
+            image.save(frames / name, "JPEG", quality=JPEG_QUALITY)
+            saved = True
         payload = episode_payload(element["instruction"], center, (width, height), frame_ref)
         lines.append(json.dumps(payload))
     return lines
