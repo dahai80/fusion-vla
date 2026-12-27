@@ -151,6 +151,7 @@ def train(
     seed: int = 0,
     log_every: int = 10,
     freeze_vision: bool = True,
+    save_every: int | None = None,
 ) -> dict[str, float]:
     torch.manual_seed(seed)
     episodes = load_episodes(episodes_root)
@@ -165,6 +166,9 @@ def train(
     for step in range(steps):
         episode = episodes[step % len(episodes)]
         history.append(trainer.step(episode))
+        if save_every and (step + 1) % save_every == 0:
+            log.info("step %d/%d: saving intermediate checkpoint", step + 1, steps)
+            trainer.save(out_dir)
         if (step + 1) % log_every == 0 or step == steps - 1:
             recent = history[-log_every:]
             means = {key: sum(part[key] for part in recent) / len(recent) for key in recent[0]}

@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import torch
 from dexter_train.cli import main
@@ -25,9 +26,7 @@ def synthetic_episode(root, number=0):
             (0.5, 0.5, 0.0, 0.0, 0.0),
             (0.5, 0.5, 0.0, 0.0, 0.0),
         ),
-        actions=torch.tensor(
-            [[0.4, 0.4, 0.0, 0.0, 0.0], [0.6, 0.6, 0.0, 0.0, 0.0]]
-        ),
+        actions=torch.tensor([[0.4, 0.4, 0.0, 0.0, 0.0], [0.6, 0.6, 0.0, 0.0, 0.0]]),
         times=(0.0, 1 / 30, 2 / 30),
     )
 
@@ -93,25 +92,30 @@ def test_trainer_freeze_vision_tower_only(tiny_model, tmp_path):
     root = tmp_path / "episodes-freeze"
     root.mkdir()
     write_jsonl(root, [synthetic_episode(root)])
-    trainer = Trainer(
-        tiny_model, device="cpu", lr=1e-4, episodes_root=root, freeze_vision=True
-    )
+    trainer = Trainer(tiny_model, device="cpu", lr=1e-4, episodes_root=root, freeze_vision=True)
     visual = trainer.policy.model.vlm_with_expert.vlm.model.visual
     assert all(not parameter.requires_grad for parameter in visual.parameters())
     assert any(parameter.requires_grad for parameter in trainer.policy.parameters())
-    optimizer_parameters = {
-        p for group in trainer.optimizer.param_groups for p in group["params"]
-    }
+    optimizer_parameters = {p for group in trainer.optimizer.param_groups for p in group["params"]}
     assert optimizer_parameters.isdisjoint(set(visual.parameters()))
     assert all(p.requires_grad for p in optimizer_parameters)
+
+
+def test_train_saves_intermediate_checkpoint_every_n_steps(tiny_model, tmp_path, monkeypatch):
+    root = tmp_path / "episodes-save-every"
+    root.mkdir()
+    write_jsonl(root, [synthetic_episode(root)])
+    out = tmp_path / "tuned-mid"
+    save_calls = []
+    monkeypatch.setattr(Trainer, "save", lambda self, target: save_calls.append(Path(target)))
+    train(tiny_model, root, out, steps=4, lr=1e-4, device="cpu", save_every=2)
+    assert save_calls == [out, out, out]
 
 
 def test_trainer_full_training_with_freeze_disabled(tiny_model, tmp_path):
     root = tmp_path / "episodes-full"
     root.mkdir()
     write_jsonl(root, [synthetic_episode(root)])
-    trainer = Trainer(
-        tiny_model, device="cpu", lr=1e-4, episodes_root=root, freeze_vision=False
-    )
+    trainer = Trainer(tiny_model, device="cpu", lr=1e-4, episodes_root=root, freeze_vision=False)
     visual = trainer.policy.model.vlm_with_expert.vlm.model.visual
     assert any(parameter.requires_grad for parameter in visual.parameters())
