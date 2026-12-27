@@ -1,10 +1,9 @@
 import json
 
 import pytest
-from PIL import Image
-
 from dexter_train.dataset import EPISODES_FILE, FRAMES_DIR, load_episodes
 from dexter_train.osatlas import convert_osatlas
+from PIL import Image
 
 
 def write_image(root, name, size=(320, 200)):
