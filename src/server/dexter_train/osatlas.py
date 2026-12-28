@@ -1,6 +1,7 @@
 import argparse
 import json
 import logging
+import random
 import sys
 from pathlib import Path
 
@@ -28,6 +29,13 @@ def bbox_center(bbox: list[float]) -> tuple[float, float] | None:
     return ((left + right) / 2.0, (top + bottom) / 2.0)
 
 
+def episode_states() -> list[list[float]]:
+    return [
+        [random.random(), random.random(), 0.0, 0.0, 0.0]
+        for _ in range(N_STATES)
+    ]
+
+
 def episode_payload(instruction: str, center: tuple[float, float], size: tuple[int, int], frame_ref: str) -> dict:
     point_x, point_y = center
     return {
@@ -35,7 +43,7 @@ def episode_payload(instruction: str, center: tuple[float, float], size: tuple[i
         "status": STATUS_COMPLETE,
         "source_wh": [size[0], size[1]],
         "frames": [frame_ref, frame_ref],
-        "states": [[0.5, 0.5, 0.0, 0.0, 0.0]] * N_STATES,
+        "states": episode_states(),
         "actions": [
             [point_x, point_y, 1.0, 0.0, 0.0],
             [point_x, point_y, 0.0, 0.0, 0.0],

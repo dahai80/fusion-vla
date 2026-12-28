@@ -99,6 +99,23 @@ def test_convert_osatlas_skips_truncated_image(tmp_path):
     assert load_episodes(out)[0].task == "on good"
 
 
+def test_convert_osatlas_states_are_randomized_not_centered(tmp_path):
+    images = tmp_path / "images"
+    images.mkdir()
+    write_image(images, "shot.png")
+    write_manifest(
+        tmp_path,
+        [sample_entry("shot.png", [element("click Save", [0.2, 0.3, 0.4, 0.5])])],
+    )
+    out = tmp_path / "episodes-out"
+    convert_osatlas([tmp_path / "manifest.json"], images, out)
+    episode = load_episodes(out)[0]
+    assert len(episode.states) == 60
+    assert any(state[:2] != [0.5, 0.5] for state in episode.states)
+    assert all(0.0 <= state[0] <= 1.0 and 0.0 <= state[1] <= 1.0 for state in episode.states)
+    assert all(list(state[2:]) == [0.0, 0.0, 0.0] for state in episode.states)
+
+
 def test_convert_osatlas_missing_image_is_skipped(tmp_path):
     images = tmp_path / "images"
     images.mkdir()
