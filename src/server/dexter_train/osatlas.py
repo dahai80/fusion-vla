@@ -29,21 +29,35 @@ def bbox_center(bbox: list[float]) -> tuple[float, float] | None:
     return ((left + right) / 2.0, (top + bottom) / 2.0)
 
 
-def episode_states() -> list[list[float]]:
-    return [
-        [random.random(), random.random(), 0.0, 0.0, 0.0]
-        for _ in range(N_STATES)
-    ]
+PASS_PARK_RADIUS = 0.1
+SCREEN_CENTER = (0.5, 0.5)
 
 
-def episode_payload(instruction: str, center: tuple[float, float], size: tuple[int, int], frame_ref: str) -> dict:
+def episode_states(center: tuple[float, float], index: int) -> list[list[float]]:
+    if index % 2 == 0:
+        parked = SCREEN_CENTER
+    else:
+        parked = (
+            min(1.0, max(0.0, center[0] + random.gauss(0.0, PASS_PARK_RADIUS))),
+            min(1.0, max(0.0, center[1] + random.gauss(0.0, PASS_PARK_RADIUS))),
+        )
+    return [[parked[0], parked[1], 0.0, 0.0, 0.0] for _ in range(N_STATES)]
+
+
+def episode_payload(
+    instruction: str,
+    center: tuple[float, float],
+    size: tuple[int, int],
+    frame_ref: str,
+    index: int,
+) -> dict:
     point_x, point_y = center
     return {
         "task": instruction,
         "status": STATUS_COMPLETE,
         "source_wh": [size[0], size[1]],
         "frames": [frame_ref, frame_ref],
-        "states": episode_states(),
+        "states": episode_states(center, index),
         "actions": [
             [point_x, point_y, 1.0, 0.0, 0.0],
             [point_x, point_y, 0.0, 0.0, 0.0],
@@ -71,7 +85,7 @@ def convert_entry(entry: dict, images_root: Path, frames: Path, name: str, count
     frame_ref = f"{FRAMES_DIR}/{name}"
     lines = []
     saved = False
-    for element in entry["elements"]:
+    for index, element in enumerate(entry["elements"]):
         if limit is not None and count + len(lines) >= limit:
             break
         center = bbox_center(element["bbox"])
@@ -81,7 +95,7 @@ def convert_entry(entry: dict, images_root: Path, frames: Path, name: str, count
         if not saved:
             image.save(frames / name, "JPEG", quality=JPEG_QUALITY)
             saved = True
-        payload = episode_payload(element["instruction"], center, (width, height), frame_ref)
+        payload = episode_payload(element["instruction"], center, (width, height), frame_ref, index)
         lines.append(json.dumps(payload))
     return lines
 
