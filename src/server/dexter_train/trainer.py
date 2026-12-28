@@ -1,4 +1,5 @@
 import logging
+import random
 import shutil
 from pathlib import Path
 
@@ -140,6 +141,13 @@ class Trainer:
         return out_dir
 
 
+def shuffle_episodes(episodes: list[Episode], *, seed: int) -> list[Episode]:
+    generator = random.Random(seed)
+    shuffled = list(episodes)
+    generator.shuffle(shuffled)
+    return shuffled
+
+
 def train(
     checkpoint_dir: Path,
     episodes_root: Path,
@@ -154,7 +162,7 @@ def train(
     save_every: int | None = None,
 ) -> dict[str, float]:
     torch.manual_seed(seed)
-    episodes = load_episodes(episodes_root)
+    episodes = shuffle_episodes(load_episodes(episodes_root), seed=seed)
     trainer = Trainer(
         checkpoint_dir,
         device=device,

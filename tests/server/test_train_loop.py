@@ -4,7 +4,7 @@ from pathlib import Path
 import torch
 from dexter_train.cli import main
 from dexter_train.dataset import EPISODES_FILE, FRAMES_DIR, Episode
-from dexter_train.trainer import Trainer, train
+from dexter_train.trainer import Trainer, shuffle_episodes, train
 
 from dexter_model.episode import PixelSize, TaskStatus
 from dexter_server.runner import Fire, ModelRunner
@@ -99,6 +99,20 @@ def test_trainer_freeze_vision_tower_only(tiny_model, tmp_path):
     optimizer_parameters = {p for group in trainer.optimizer.param_groups for p in group["params"]}
     assert optimizer_parameters.isdisjoint(set(visual.parameters()))
     assert all(p.requires_grad for p in optimizer_parameters)
+
+
+def test_shuffle_episodes_is_deterministic_and_mixes_order():
+    episodes = [
+        Episode(
+            task=f"task {n}", status=1, source_wh=(240, 180), frames=(), states=(), actions=torch.zeros(4, 5), times=()
+        )
+        for n in range(20)
+    ]
+    first = shuffle_episodes(episodes, seed=0)
+    second = shuffle_episodes(episodes, seed=0)
+    assert first == second
+    assert first != episodes
+    assert sorted(e.task for e in first) == sorted(e.task for e in episodes)
 
 
 def test_train_saves_intermediate_checkpoint_every_n_steps(tiny_model, tmp_path, monkeypatch):
