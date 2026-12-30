@@ -516,7 +516,7 @@ def test_this_mac_is_saved_and_the_first_act_starts_the_local_server(rig, tmp_pa
 
 STARTED_NOTICE = "Started a Dexter-1 server on this computer. It stops after 15 minutes without use."
 REUSED_NOTICE = (
-    "Using a Dexter-1 server that was already running at ws://127.0.0.1:8765/ws. "
+    f"Using a Dexter-1 server that was already running at {DEFAULT_OWN_URL}. "
     "This MCP did not start it and will not stop it."
 )
 
