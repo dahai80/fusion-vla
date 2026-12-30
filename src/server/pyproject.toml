@@ -29,6 +29,7 @@ dependencies = [
 dexter-server = "dexter_server.server:main"
 dexter-train = "dexter_train.cli:main"
 dexter-train-eval = "dexter_train.cli:eval_main"
+dexter-train-osatlas = "dexter_train.osatlas:main"
 
 [dependency-groups]
 dev = [

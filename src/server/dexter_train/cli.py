@@ -25,6 +25,18 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--log-every", type=int, default=10)
+    parser.add_argument(
+        "--save-every",
+        type=int,
+        default=None,
+        help="save an intermediate checkpoint every N steps",
+    )
+    parser.add_argument(
+        "--freeze-vision",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="freeze the VLM vision tower (default: on)",
+    )
     return parser
 
 
@@ -102,6 +114,8 @@ def main(argv: list[str] | None = None) -> int:
         device=args.device,
         seed=args.seed,
         log_every=args.log_every,
+        freeze_vision=args.freeze_vision,
+        save_every=args.save_every,
     )
     log.info("done: %s", final)
     return 0
