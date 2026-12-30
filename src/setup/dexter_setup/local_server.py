@@ -17,7 +17,7 @@ SERVER_SOURCE = "git+https://github.com/Steelman-Labs/dexter@v{version}#subdirec
 SERVER_PYTHON = "3.13"
 UV_VARIABLE = "UV"
 LOCAL_HOST = "127.0.0.1"
-LOCAL_PORT = 8765
+LOCAL_PORT = 11495
 LOCAL_IDLE_STOP_MIN = 15
 LOCAL_SERVER_POLL_S = 2.0
 

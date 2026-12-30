@@ -178,7 +178,7 @@ def test_the_server_command_names_the_device_the_loopback_address_and_the_idle_s
     command = server_command("src", "mlx")
     assert command[:3] == ["/bin/uv", "tool", "run"]
     assert command[command.index("--from") + 1] == "src"
-    assert command[-8:] == ["--host", "127.0.0.1", "--port", "8765", "--device", "mlx", "--idle-stop-min", "15"]
+    assert command[-8:] == ["--host", "127.0.0.1", "--port", "11495", "--device", "mlx", "--idle-stop-min", "15"]
 
 
 def test_the_server_command_needs_uv(monkeypatch):

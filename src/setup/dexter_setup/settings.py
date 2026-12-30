@@ -12,7 +12,7 @@ API_KEY_ACCOUNT = "api-key"
 RUNS_HERE = "runs_here"
 MODEL = "model"
 HOSTED_URL = "https://api.steelmanlabs.com"
-DEFAULT_OWN_URL = "ws://127.0.0.1:8765/ws"
+DEFAULT_OWN_URL = "ws://127.0.0.1:11495/ws"
 
 
 class Settings(BaseSettings):
